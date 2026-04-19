@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+    
+    <title>FINANÇAS 2026 | ULTRA</title>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #0f172a; color: #f1f5f9; }
+        .glass-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .custom-scroll::-webkit-scrollbar { width: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #6366f1; border-radius: 10px; }
+        input, select { background: #1e293b !important; border: 1px solid #334155 !important; color: white !important; outline: none !important; }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; align-items: center; justify-content: center; padding: 20px; backdrop-filter: blur(5px); }
+        .modal.active { display: flex; }
+    </style>
+</head>
+<body class="pb-20">
+
+    <header class="p-6 max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4 border-b border-slate-800/50 mb-8">
+        <div>
+            <h1 class="text-2xl font-black tracking-tighter text-indigo-400">FINANÇAS <span class="text-white">2026</span></h1>
+            <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Versão Ultra Ativa</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="exportarExcel()" class="bg-emerald-600 hover:bg-emerald-700 px-3 py-2 rounded-lg text-xs font-bold transition">Excel</button>
+            <button onclick="exportarPDF()" class="bg-rose-600 hover:bg-rose-700 px-3 py-2 rounded-lg text-xs font-bold transition">PDF</button>
+            <button onclick="compartilhar()" class="bg-indigo-600 hover:bg-indigo-700 px-3 py-2 rounded-lg text-xs font-bold transition">Compartilhar</button>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-4 space-y-6">
+            <section class="glass-card p-6 rounded-[2rem] shadow-xl">
+                <h3 id="form-title" class="text-lg font-bold mb-4 text-indigo-400">Novo Lançamento</h3>
+                <input type="hidden" id="edit-id">
+                <div class="space-y-4">
+                    <div class="flex p-1 bg-slate-900 rounded-xl">
+                        <button onclick="setTipo('entrada')" id="btn-entrada" class="flex-1 py-2 rounded-lg font-bold bg-indigo-600 text-white transition-all">Entrada</button>
+                        <button onclick="setTipo('saida')" id="btn-saida" class="flex-1 py-2 rounded-lg font-bold text-slate-500 transition-all">Saída</button>
+                    </div>
+                    <input type="text" id="desc" placeholder="Descrição" class="w-full p-3 rounded-xl font-semibold">
+                    <input type="number" id="valor" placeholder="Valor R$" class="w-full p-3 rounded-xl font-bold">
+                    <div class="flex gap-2">
+                        <select id="select-categoria" class="flex-1 p-3 rounded-xl font-semibold cursor-pointer"></select>
+                        <button onclick="toggleModal('modal-cat')" class="bg-slate-700 px-3 rounded-xl font-bold text-xl hover:bg-slate-600">+</button>
+                    </div>
+                    <button onclick="salvarLancamento()" id="btn-salvar" class="w-full bg-indigo-500 text-white py-4 rounded-xl font-black shadow-lg transition hover:bg-indigo-600">LANÇAR</button>
+                    <button onclick="cancelarEdicao()" id="btn-cancelar" class="hidden w-full bg-slate-700 text-white py-2 rounded-xl font-bold mt-2">CANCELAR EDIÇÃO</button>
+                </div>
+            </section>
+        </div>
+
+        <div class="lg:col-span-8 space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-indigo-500">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Saldo Geral</p>
+                    <h2 id="s-geral" class="text-2xl font-black tracking-tighter">R$ 0,00</h2>
+                </div>
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-emerald-500">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Entradas</p>
+                    <h2 id="s-ent" class="text-xl font-bold text-emerald-400">R$ 0,00</h2>
+                </div>
+                <div class="glass-card p-4 rounded-2xl border-l-4 border-rose-500">
+                    <p class="text-[10px] font-bold text-slate-500 uppercase">Saídas</p>
+                    <h2 id="s-sai" class="text-xl font-bold text-rose-400">R$ 0,00</h2>
+                </div>
+            </div>
+
+            <section class="glass-card p-6 rounded-[2rem] flex flex-col min-h-[400px]">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-lg font-bold">Histórico de Transações</h3>
+                    <p class="text-[10px] text-slate-500 font-bold uppercase">Toque no item para detalhar</p>
+                </div>
+                <div id="lista" class="space-y-3 overflow-y-auto max-h-[500px] pr-2 custom-scroll"></div>
+            </section>
+        </div>
+    </main>
+
+    <div id="modal-view" class="modal" onclick="fecharModalFora(event, 'modal-view')">
+        <div class="glass-card p-8 rounded-[2.5rem] w-full max-w-md shadow-2xl">
+            <div id="view-header" class="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl mb-6 mx-auto"></div>
+            <div class="space-y-4">
+                <div class="text-center border-b border-slate-700 pb-4">
+                    <h3 id="view-desc" class="text-2xl font-black text-white"></h3>
+                    <p id="view-cat" class="text-indigo-400 font-bold text-xs uppercase tracking-widest mt-1"></p>
+                </div>
+                <div class="flex justify-between py-2">
+                    <span class="text-slate-500 font-bold text-sm uppercase">Valor</span>
+                    <span id="view-valor" class="font-black text-xl"></span>
+                </div>
+                <div class="flex justify-between py-2">
+                    <span class="text-slate-500 font-bold text-sm uppercase">Data</span>
+                    <span id="view-data" class="font-bold text-white"></span>
+                </div>
+                <div class="flex justify-between py-2 border-b border-slate-700 pb-4">
+                    <span class="text-slate-500 font-bold text-sm uppercase">Tipo</span>
+                    <span id="view-tipo" class="font-bold uppercase tracking-widest text-xs px-3 py-1 rounded-full"></span>
+                </div>
+            </div>
+            <div class="flex gap-3 mt-8">
+                <button onclick="toggleModal('modal-view')" class="flex-1 bg-slate-700 py-3 rounded-xl font-bold">Fechar</button>
+                <button id="view-edit-btn" class="flex-1 bg-indigo-600 py-3 rounded-xl font-bold">Editar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-cat" class="modal" onclick="fecharModalFora(event, 'modal-cat')">
+        <div class="glass-card p-8 rounded-[2rem] w-full max-w-sm">
+            <h3 class="text-xl font-bold mb-4">Nova Categoria</h3>
+            <input type="text" id="nova-cat-nome" placeholder="Ex: Investimentos" class="w-full p-3 rounded-xl mb-4 text-center">
+            <div class="flex gap-2">
+                <button onclick="adicionarCategoria()" class="flex-1 bg-indigo-600 py-3 rounded-xl font-bold">Adicionar</button>
+                <button onclick="toggleModal('modal-cat')" class="flex-1 bg-slate-700 py-3 rounded-xl font-bold">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- MOTOR PRO ATIVADO ---
+        let transacoes = JSON.parse(localStorage.getItem('f26_ultra_data')) || [];
+        let categorias = JSON.parse(localStorage.getItem('f26_ultra_cats')) || ['Geral', 'Trabalho', 'Alimentação', 'Saúde'];
+        let tipoGlobal = 'entrada';
+
+        function init() {
+            renderCategorias();
+            render();
+        }
+
+        function toggleModal(id) { document.getElementById(id).classList.toggle('active'); }
+        
+        function fecharModalFora(e, id) { if(e.target.id === id) toggleModal(id); }
+
+        function setTipo(t) {
+            tipoGlobal = t;
+            document.getElementById('btn-entrada').className = t === 'entrada' ? 'flex-1 py-2 rounded-lg font-bold bg-indigo-600 text-white transition-all' : 'flex-1 py-2 rounded-lg font-bold text-slate-500';
+            document.getElementById('btn-saida').className = t === 'saida' ? 'flex-1 py-2 rounded-lg font-bold bg-rose-600 text-white transition-all' : 'flex-1 py-2 rounded-lg font-bold text-slate-500';
+        }
+
+        function renderCategorias() {
+            const select = document.getElementById('select-categoria');
+            select.innerHTML = categorias.map(c => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        function adicionarCategoria() {
+            const nome = document.getElementById('nova-cat-nome').value.trim();
+            if(nome && !categorias.includes(nome)) {
+                categorias.push(nome);
+                localStorage.setItem('f26_ultra_cats', JSON.stringify(categorias));
+                renderCategorias();
+                document.getElementById('nova-cat-nome').value = '';
+                toggleModal('modal-cat');
+            }
+        }
+
+        function salvarLancamento() {
+            const id = document.getElementById('edit-id').value;
+            const desc = document.getElementById('desc').value;
+            const valor = parseFloat(document.getElementById('valor').value);
+            const cat = document.getElementById('select-categoria').value;
+
+            if(!desc || isNaN(valor)) return alert("Preencha descrição e valor!");
+
+            if(id) { 
+                const idx = transacoes.findIndex(t => t.id == id);
+                transacoes[idx] = {...transacoes[idx], desc, valor, cat, tipo: tipoGlobal};
+            } else {
+                transacoes.unshift({ id: Date.now(), desc, valor, cat, tipo: tipoGlobal, data: new Date().toLocaleDateString('pt-BR') });
+            }
+
+            cancelarEdicao();
+            salvar();
+        }
+
+        function visualizar(id) {
+            const t = transacoes.find(x => x.id == id);
+            const isE = t.tipo === 'entrada';
+            
+            document.getElementById('view-desc').innerText = t.desc;
+            document.getElementById('view-cat').innerText = t.cat;
+            document.getElementById('view-valor').innerText = `R$ ${t.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            document.getElementById('view-valor').className = `font-black text-2xl ${isE ? 'text-emerald-400' : 'text-rose-400'}`;
+            document.getElementById('view-data').innerText = t.data;
+            document.getElementById('view-tipo').innerText = t.tipo;
+            document.getElementById('view-tipo').className = `font-bold uppercase tracking-widest text-[10px] px-3 py-1 rounded-full ${isE ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}`;
+            
+            const header = document.getElementById('view-header');
+            header.innerText = isE ? '↓' : '↑';
+            header.className = `w-16 h-16 rounded-2xl flex items-center justify-center text-2xl mb-6 mx-auto ${isE ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}`;
+
+            document.getElementById('view-edit-btn').onclick = () => { toggleModal('modal-view'); editar(t.id); };
+            
+            toggleModal('modal-view');
+        }
+
+        function editar(id) {
+            const t = transacoes.find(x => x.id == id);
+            document.getElementById('edit-id').value = t.id;
+            document.getElementById('desc').value = t.desc;
+            document.getElementById('valor').value = t.valor;
+            document.getElementById('select-categoria').value = t.cat;
+            setTipo(t.tipo);
+            document.getElementById('form-title').innerText = "Editar Registro";
+            document.getElementById('btn-salvar').innerText = "ATUALIZAR";
+            document.getElementById('btn-cancelar').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function cancelarEdicao() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('desc').value = '';
+            document.getElementById('valor').value = '';
+            document.getElementById('form-title').innerText = "Novo Lançamento";
+            document.getElementById('btn-salvar').innerText = "LANÇAR";
+            document.getElementById('btn-cancelar').classList.add('hidden');
+        }
+
+        function deletar(e, id) {
+            e.stopPropagation();
+            if(confirm("Excluir este item?")) {
+                transacoes = transacoes.filter(t => t.id != id);
+                salvar();
+            }
+        }
+
+        function salvar() {
+            localStorage.setItem('f26_ultra_data', JSON.stringify(transacoes));
+            render();
+        }
+
+        function render() {
+            const lista = document.getElementById('lista');
+            let saldo = 0, ent = 0, sai = 0;
+            lista.innerHTML = '';
+
+            transacoes.forEach(t => {
+                const isE = t.tipo === 'entrada';
+                isE ? (ent += t.valor, saldo += t.valor) : (sai += t.valor, saldo -= t.valor);
+                
+                lista.innerHTML += `
+                    <div onclick="visualizar(${t.id})" class="flex items-center justify-between p-4 bg-slate-800/50 rounded-2xl border border-slate-700 hover:border-indigo-500/50 transition-all cursor-pointer group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold ${isE ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}">${isE ? '↓' : '↑'}</div>
+                            <div>
+                                <p class="text-sm font-bold leading-none mb-1 text-white">${t.desc}</p>
+                                <p class="text-[10px] text-slate-500 uppercase font-bold">${t.cat} • ${t.data}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <span class="font-black ${isE ? 'text-emerald-400' : 'text-rose-400'}">R$ ${t.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
+                            <button onclick="deletar(event, ${t.id})" class="text-slate-600 hover:text-rose-500 transition-colors px-2 font-bold">✕</button>
+                        </div>
+                    </div>
+                `;
+            });
+
+            document.getElementById('s-geral').innerText = `R$ ${saldo.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            document.getElementById('s-geral').className = `text-2xl font-black ${saldo < 0 ? 'text-rose-500' : 'text-white'}`;
+            document.getElementById('s-ent').innerText = `R$ ${ent.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+            document.getElementById('s-sai').innerText = `R$ ${sai.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+        }
+
+        function exportarExcel() {
+            const ws = XLSX.utils.json_to_sheet(transacoes);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Financas2026");
+            XLSX.writeFile(wb, "Relatorio_Financas_2026.xlsx");
+        }
+
+        function exportarPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text("Relatório Financeiro Ultra 2026", 14, 15);
+            const rows = transacoes.map(t => [t.data, t.desc, t.cat, t.tipo.toUpperCase(), `R$ ${t.valor.toLocaleString('pt-BR')}`]);
+            doc.autoTable({ head: [['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor']], body: rows, startY: 20 });
+            doc.save("Relatorio_Financas_2026.pdf");
+        }
+
+        async function compartilhar() {
+            const texto = `Resumo Finanças 2026:\nSaldo: ${document.getElementById('s-geral').innerText}\nEntradas: ${document.getElementById('s-ent').innerText}\nSaídas: ${document.getElementById('s-sai').innerText}`;
+            if (navigator.share) navigator.share({ title: 'Finanças 2026', text: texto });
+            else alert("Resumo copiado!");
+        }
+
+        init();
+    </script>
+</body>
+</html>
